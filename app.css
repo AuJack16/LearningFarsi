@@ -108,3 +108,12 @@ input[type=search],input[type=text],textarea,select{width:100%;border:2px solid 
 .scr{direction:rtl}.scr .tile{font-family:Vazirmatn,Tahoma,sans-serif;font-size:24px;font-weight:500;line-height:1.5}
 .gl i{font-style:normal;display:block}
 .three{direction:ltr;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}.three div{background:var(--mist);border-radius:22px;padding:12px 16px;display:grid;justify-items:center;text-align:center;gap:4px}.three .fa{font-size:54px}
+
+/* level 2 */
+.tab{border-collapse:collapse;width:100%;max-width:640px;margin-top:14px;font-size:17px}.tab td,.tab th{padding:9px 10px;border-bottom:2px solid var(--mist);text-align:left;vertical-align:middle}.tab .fa{font-size:23px;white-space:nowrap;text-align:right}
+.vbs{overflow-x:auto}.vbs .tab{max-width:860px;min-width:560px}.vbs .fa,.vbs b{display:block;text-align:left}
+.txt5 .tl{display:none;margin-top:4px}.txt5.on .tl{display:block}.txt5 li{align-items:start}
+.gapw{display:inline-block;min-width:2.2em;text-decoration:none;border-bottom:4px solid var(--red);line-height:1.1}
+@media(max-width:560px){.vbs .tab{min-width:0;font-size:14px}.vbs .tab td,.vbs .tab th{padding:8px 4px}.vbs .fa{font-size:19px;white-space:normal}}
+@media(max-width:560px){.tab{font-size:16px}.tab td{padding:9px 6px}.tab .fa{font-size:21px;white-space:normal}}
+.tab small{display:block;color:#5b6b6b}

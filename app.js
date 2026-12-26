@@ -4,7 +4,7 @@ const THEME=DATA.theme,MNAME=NAMES[THEME];
 ['sea','deep','mist','red','blush','line'].forEach((k,i)=>document.documentElement.style.setProperty('--'+k,TH[THEME][i]));document.documentElement.style.setProperty('--on',TH[THEME][10]);
 if(DATA.theme)document.querySelector('meta[name=theme-color]').content=TH[THEME][0];
 /* ---------- data ---------- */
-const {U,L,N,D,C,R}=DATA, $=(s,e=document)=>e.querySelector(s), app=$('#app');
+const {U,L,N,D,C,R,G,VB,WB}=DATA, $=(s,e=document)=>e.querySelector(s), app=$('#app');
 const P={};                                   // every phrase by id
 U.forEach((u,i)=>u.f.forEach((x,k)=>P[`u${i}_${k}`]={id:`u${i}_${k}`,u:i,fa:x[0],tr:x[1],it:x[2],gl:x[3].split(';'),n:x[4]}));
 const PH=Object.values(P);
@@ -15,6 +15,12 @@ const RD={},SEQ=[];
 R.forEach((r,i)=>{r.ids=[...r.l.map(n=>'l'+n),...r.w.map((x,k)=>`r${i}_${k}`),...r.s.map((x,k)=>`s${i}_${k}`)];r.ids.forEach(id=>SEQ.push({id,r:i}));
   r.w.forEach((x,k)=>RD[`r${i}_${k}`]={id:`r${i}_${k}`,r:i,w:1,fa:x[0],tr:x[1],it:x[2]});
   r.s.forEach((x,k)=>RD[`s${i}_${k}`]={id:`s${i}_${k}`,r:i,fa:x[0],tr:x[1],it:x[2],gl:x[3].split(';')})});
+// level 2: grammar lessons. v = words, g = sentences, t = short texts, e = dialogues
+const GSEQ=[],TX=G.map((g,i)=>({id:'t'+i,i,t:g.x[0],ln:g.x[1].map((x,k)=>({id:`t${i}_${k}`,fa:x[0],tr:x[1],it:x[2]})),q:g.x[2]})),
+  DG=G.map((g,i)=>g.d&&{id:'e'+i,i,t:g.d[0],ln:g.d[1].map((x,k)=>({id:`e${i}_${k}`,fa:x[0],tr:x[1],it:x[2]}))});
+G.forEach((g,i)=>{g.ids=[...g.w.map((_,k)=>`v${i}_${k}`),...g.q.map((_,k)=>`g${i}_${k}`)];g.ids.forEach(id=>GSEQ.push({id,r:i}));
+  g.w.forEach((x,k)=>RD[`v${i}_${k}`]={id:`v${i}_${k}`,r:100+i,g:1,w:1,fa:x[0],tr:x[1],it:x[2]});
+  g.q.forEach((x,k)=>RD[`g${i}_${k}`]={id:`g${i}_${k}`,r:100+i,g:1,fa:x[0],tr:x[1],it:x[2],gl:x[3].split(';'),gap:x[4].split('|')})});
 const TR=R.flatMap(r=>r.l).map(letter).concat(N.map((_,i)=>digit(i)));
 const T=Object.fromEntries(TR.map(x=>[x.id,x]));
 
@@ -28,7 +34,7 @@ const clean=o=>{ // only accept known keys and numbers, from storage or a pasted
   const r={v:1,c:{},days:{},dlg:{},min:[5,10,15].includes(o.min)?o.min:15},n=x=>Number.isFinite(x)&&x>=0;
   for(const k in o.c||{})if((P[k]||T[k]||K[k]||RD[k])&&Array.isArray(o.c[k])&&o.c[k].length===4&&o.c[k].every(n)&&o.c[k][0]>=1)r.c[k]=[Math.min(o.c[k][0]|0,GAP.length-1),...o.c[k].slice(1)];
   for(const k in o.days||{})if(/^\d{5}$/.test(k)&&n(o.days[k]))r.days[k]=o.days[k];
-  for(const k in o.dlg||{})if(D[k])r.dlg[k]=1;
+  for(const k in o.dlg||{})if(D[k]||(/^[te]\d+$/.test(k)&&(k[0]==='t'?TX:DG)[k.slice(1)]))r.dlg[k]=1;
   if(o.skip)r.skip=1;
   return r};
 let canSave=true;
@@ -69,15 +75,19 @@ const plan=(extra)=>{
   const done=!!S.days[t],room=due.length>cap?.5:1,rd=reading();
   const nx=rd?SEQ.find(x=>!known(x.id)).r:-1,newR=rd&&(!done||extra)?SEQ.filter(x=>x.r===nx&&!known(x.id)).slice(0,Math.ceil({5:3,10:7,15:20}[S.min]*room)).map(x=>x.id):[];
   const some=(!done||extra)&&!rd;
-  const newP=some?PH.filter(x=>!known(x.id)).slice(0,Math.ceil(np*room)):[];
+  const lv2=!rd&&GSEQ.some(x=>known(x.id)),noP=PH.every(x=>known(x.id)),gx=some&&(lv2||noP)&&GSEQ.find(x=>!known(x.id));   // level 2 starts after the phrases, or as soon as you open a lesson
+  const newG=gx?GSEQ.filter(x=>x.r===gx.r&&!known(x.id)).slice(0,Math.ceil({5:3,10:6,15:9}[S.min]*room*(noP?1:.6))).map(x=>x.id):[];
+  const ready=i=>lv2&&G[i].ids.every(known),tx=done&&!extra?-1:TX.findIndex((_,i)=>!S.dlg['t'+i]&&ready(i)),dg=done&&!extra?-1:DG.findIndex((x,i)=>x&&!S.dlg['e'+i]&&S.dlg['t'+i]&&ready(i));
+  const newP=some?PH.filter(x=>!known(x.id)).slice(0,Math.ceil(np*room*(newG.length?.5:1))):[];
   const newL=some?TR.filter(x=>x.num&&!known(x.id)).slice(0,Math.ceil(nl*room)):[];
   const dl=rd?-1:D.findIndex((_,i)=>!S.dlg[i]&&U[i].f.every((_,k)=>known(`u${i}_${k}`)));
   const newC=some?KU.filter(x=>!known(x.id)).slice(0,1):[];
-  return{newR,lesson:nx,newC,due:due.slice(0,cap),left:Math.max(0,due.length-cap),newP,newL,dl,done}};
-const mins=p=>Math.max(1,Math.min(S.min,Math.round((p.due.length*13+p.newR.reduce((a,k)=>a+(k[0]==='l'?50:k[0]==='r'?38:80),0)+p.newP.length*62+p.newL.length*45+p.newC.length*55+(p.dl>=0?60:0))/60)));
+  return{newG,glesson:newG.length?gx.r:-1,tx,dg,newR,lesson:nx,newC,due:due.slice(0,cap),left:Math.max(0,due.length-cap),newP,newL,dl,done}};
+const mins=p=>Math.max(1,Math.min(S.min,Math.round((p.due.length*13+p.newR.reduce((a,k)=>a+(k[0]==='l'?50:k[0]==='r'?38:80),0)+(p.newG||[]).reduce((a,k)=>a+(k[0]==='v'?34:62),0)+(p.tx>=0?80:0)+(p.dg>=0?75:0)+p.newP.length*62+p.newL.length*45+p.newC.length*55+(p.dl>=0?60:0))/60)));
 
 /* ---------- exercises ---------- */
 const kindFor=(x,b)=>{ // the older the phrase, the more the exercise asks you to produce it
+  if(x.g&&!x.w)return b<=1?'build':b===2?'ggap':b===3?'hear':['say','ggap','build','wread'][S.c[x.id][2]%4];
   if(RD[x.id]){const n=S.c[x.id][2],sh=plain(x.fa).length<=13;
     return x.w?b<=1?'spell':b===2?'wread':b===3?'ink':['spell','ink','wread'][n%3]:b<=1?'build':b===2?'wread':b===3?'spell':[sh?'ink':'spell','build','wread'][n%3]}
   if(b<=1)return words(x).length>1?'build':'pick';
@@ -97,8 +107,13 @@ const sess=(p)=>{
     ws.forEach((k,i)=>{add(t,'wintro',k);add(t+2.3,'spell',k,f(k));if(i===ws.length-1)add(t+2.6,'trace',k);t+=2});if(ws.length)t+=3;
     ss.forEach(k=>{add(t,'sintro',k);add(t+1.2,'build',k,f(k));add(t+3.4,'wread',k);t+=2});
     if(ws.length)add(t+4,'ink',ws[0])}
+  { // level 2: words, then the rule, then sentences, a text and a dialogue
+    const g=p.newG||[],ws=g.filter(k=>k[0]==='v'),ss=g.filter(k=>k[0]==='g'),f=k=>known(k)?0:1;let t=w+1;
+    ws.forEach(k=>{add(t,'wintro',k);add(t+2.3,k.slice(-1)%2?'spell':'wread',k,f(k));t+=2});if(ws.length)t+=2;
+    ss.forEach((k,i)=>{const n=k.slice(1).split('_')[0];if(!i)add(t-.1,'rule','rule'+n);add(t,'sintro',k);add(t+1.2,'ggap',k,f(k));add(t+3.4,'build',k);t+=2})}
   p.newC.forEach(x=>{const t=w+p.newP.length*4-1.5;add(t,'cread',x.id);add(t+3,'cgap',x.id,1)});
   q.sort((a,b)=>a.t-b.t);
+  if(p.tx>=0)q.push({k:'text',id:'t'+p.tx});if(p.dg>=0)q.push({k:'dlg',id:'e'+p.dg});
   if(p.dl>=0)q.push({k:'dlg',id:p.dl});
   return q};
 
@@ -119,7 +134,7 @@ const run=p=>{
   const foot=(html,cls='')=>{ft.className='foot '+cls;ft.innerHTML=`<div>${html}</div>`};
   const next=()=>{const b=sec;tick();spent+=sec-b;i++;
     if(!cut&&spent>S.min*60){cut=true; // time's up: only exercises on things already started remain
-      for(let j=q.length-1;j>=i;j--)if(q[j].k==='dlg'||!seen.has(q[j].id))q.splice(j,1)}
+      for(let j=q.length-1;j>=i;j--)if(q[j].k==='dlg'||q[j].k==='text'||!seen.has(q[j].id))q.splice(j,1)}
     i<q.length?step():end()};
   const go=(l='Continue')=>{const b=$('#go');b.textContent=l;b.disabled=false;b.onclick=next;key=e=>{if(e.key==='Enter'){e.preventDefault();b.click()}};b.focus({preventScroll:true})};
   // result: update the review, and after a mistake repeat the exercise a bit later
@@ -137,8 +152,8 @@ const run=p=>{
     const bs=[...el.children],pick=n=>{if(bs[0].disabled)return;bs.forEach(b=>b.disabled=true);bs[right].classList.add('ok');if(n!==right)bs[n].classList.add('no');if(say)play(say);result(s,n===right,x)};
     bs.forEach((b,n)=>b.onclick=()=>pick(n));foot('<span class="soft">Choose an answer</span>');
     key=e=>{const n=+e.key-1;if(bs[n])pick(n)}};
-  const others=(x,f)=>{const same=PH.filter(y=>y.u===x.u&&f(y)!==f(x)),kn=PH.filter(y=>known(y.id)&&y.u!==x.u&&f(y)!==f(x));return shuf(shuf(same).slice(0,3).concat(shuf(kn).slice(0,2))).slice(0,2)};
-  const rest=x=>{const a=Object.values(RD).filter(y=>!y.w===!x.w&&y.it!==x.it),n=a.filter(y=>known(y.id)||y.r<=x.r);return shuf(shuf(n).slice(0,2).concat(shuf(a.filter(y=>y.r>x.r)).slice(0,2-Math.min(2,n.length))))};
+  const others=(x,f)=>{if(RD[x.id])return rest(x);const same=PH.filter(y=>y.u===x.u&&f(y)!==f(x)),kn=PH.filter(y=>known(y.id)&&y.u!==x.u&&f(y)!==f(x));return shuf(shuf(same).slice(0,3).concat(shuf(kn).slice(0,2))).slice(0,2)};
+  const rest=x=>{if(x.g){const a=Object.values(RD).filter(y=>y.g&&!y.w===!x.w&&y.it!==x.it),n=a.filter(y=>known(y.id)&&Math.abs(y.r-x.r)<4),m=shuf(a.filter(y=>y.r===x.r));return shuf([...new Set([...shuf(n).slice(0,2),...m])].slice(0,2))}const a=Object.values(RD).filter(y=>!y.g&&!y.w===!x.w&&y.it!==x.it),n=a.filter(y=>known(y.id)||y.r<=x.r);return shuf(shuf(n).slice(0,2).concat(shuf(a.filter(y=>y.r>x.r)).slice(0,2-Math.min(2,n.length))))};
   // drawing pad: strokes with finger, mouse or pen
   const pad=(txt,wide,guide)=>{
     const W=wide?600:300,H=wide?220:300,fs=wide?Math.min(135,900/Math.max(6,txt.length)*1.0):170;
@@ -168,7 +183,7 @@ const run=p=>{
     wread(s,x){const o=shuf([x,...rest(x)]);
       st.innerHTML=`<p class="ask">Read it out loud. What does it mean?</p><div class="card"><div class="big fa">${x.fa}</div></div><div class="opts"></div>`;
       choose(s,o.map(y=>esc(y.it)),o.indexOf(x),full(x),x.id)},
-    spell(s,x){const goal=plain(x.fa),need=new Set(goal.replace(/ /g,'')),more=shuf([...ALEF].filter(c=>!need.has(c)&&(S.skip||(c==='آ'?known('l0'):known('l'+L.findIndex(l=>l[0]===c))||(RD[x.id]&&R[x.r].l.some(n=>L[n][0]===c)))))).slice(0,3),ks=[...need,...more].sort((a,b)=>ALEF.indexOf(a)-ALEF.indexOf(b)),sp=goal.includes(' ');let a='';
+    spell(s,x){const goal=plain(x.fa),need=new Set(goal.replace(/ /g,'')),more=shuf([...ALEF].filter(c=>!need.has(c)&&(S.skip||x.g||(c==='آ'?known('l0'):known('l'+L.findIndex(l=>l[0]===c))||(RD[x.id]&&R[x.r].l.some(n=>L[n][0]===c)))))).slice(0,3),ks=[...need,...more].sort((a,b)=>ALEF.indexOf(a)-ALEF.indexOf(b)),sp=goal.includes(' ');let a='';
       st.innerHTML=`<p class="ask">Listen and write it in Farsi</p><div class="card"><div style="font-size:20px;font-weight:800">${esc(x.it)}</div>${both(x.id)}</div><div class="line fa" aria-live="polite"></div><div class="kb">${ks.map(k=>`<button class="fa" data-k="${k}">${k}</button>`).join('')}${sp?'<button data-k=" " class="sp">space</button>':''}<button data-k="del" class="sp">delete</button></div>`;
       foot('<button class="txt" id="dk">I don\'t remember</button><button class="go" id="go" disabled>Check</button>');
       const out=$('.line',st),draw=()=>{ // when the letters are right so far, show the half-space too
@@ -210,7 +225,7 @@ const run=p=>{
       st.innerHTML=`<p class="ask">How do you say it in Farsi?</p><p class="big">${esc(x.it)}</p><div class="opts"></div>`;
       choose(s,o.map(y=>`<span>${esc(y.tr)}</span><span class="fa">${y.fa}</span>`),o.indexOf(x),full(x),x.id)},
     build(s,x){const scr=!!RD[x.id]||(canRead(x)&&!reading()),w=scr?x.fa.replace(/[؟!،.?]/g,'').split(' '):words(x),
-        pool=RD[x.id]?Object.values(RD).filter(y=>y!==x&&(known(y.id)||y.r<=x.r)):PH.filter(y=>y.u===x.u&&y!==x),ex=shuf([...new Set(pool.flatMap(y=>scr?y.fa.replace(/[؟!،.?]/g,'').split(' '):words(y)))].filter(z=>!w.includes(z))).slice(0,2),ts=shuf([...w,...ex]);let a=[];
+        pool=RD[x.id]?Object.values(RD).filter(y=>y!==x&&(x.g?y.r===x.r&&!y.w:!y.g&&(known(y.id)||y.r<=x.r))):PH.filter(y=>y.u===x.u&&y!==x),ex=shuf([...new Set(pool.flatMap(y=>scr?y.fa.replace(/[؟!،.?]/g,'').split(' '):words(y)))].filter(z=>!w.includes(z))).slice(0,2),ts=shuf([...w,...ex]);let a=[];
       st.innerHTML=`<p class="ask">Build the ${RD[x.id]?'sentence':'phrase'} in Farsi</p><p class="big">${esc(x.it)}</p><div class="slot${scr?' scr':''}" aria-live="polite"></div><div class="tiles${scr?' scr':''}"></div>`;
       foot('<button class="go" id="go" disabled>Check</button>');
       const draw=()=>{$('.slot',st).innerHTML=a.map((n,j)=>`<button class="tile" data-r="${j}">${esc(ts[n])}</button>`).join('');$('.tiles',st).innerHTML=ts.map((t,n)=>`<button class="tile" data-a="${n}" ${a.includes(n)?'disabled':''}>${esc(t)}</button>`).join('');$('#go').disabled=!a.length};
@@ -257,23 +272,43 @@ const run=p=>{
       const g=l[1].split(' ').map(z=>z.replace(/[?!.,]/g,'')===a?z.replace(a,'_____'):z).join(' ');
       st.innerHTML=`<p class="ask">Which word is missing?</p><div class="card">${both(`${c.id}_${n}`)}<div style="font-size:23px;font-weight:900">${esc(g)}</div><div>${esc(l[2])}</div></div><div class="opts"></div>`;
       choose(s,o.map(esc),o.indexOf(a),`<b>${esc(l[1])}</b> · ${esc(l[2])}<div class="fa" style="font-size:20px;text-align:left">${l[0]}</div>`);play(`${c.id}_${n}`)},
-    dlg(s){const d=D[s.id].map(r=>r.map(k=>P[k]));let k=0,err=0;
+    rule(s){const g=G[+s.id.slice(4)];
+      st.innerHTML=`<p class="ask">How it works</p><h2>${esc(g.s)}</h2><p class="note">${esc(g.p)}</p>${tab(g)}`;
+      foot('<span class="msg soft">Say the forms out loud. You can come back to this page any time.</span><button class="go" id="go"></button>');go('Got it')},
+    ggap(s,x){const o=shuf(x.gap),t=x.fa.split(' ').map(w=>w.replace(/[؟!،.]/g,'')===x.gap[0]?w.replace(x.gap[0],'<u class="gapw">&nbsp;</u>'):w).join(' ');
+      st.innerHTML=`<p class="ask">Which word is missing?</p><div class="card"><div class="big fa">${t}</div><div style="font-size:20px;font-weight:800">${esc(x.it)}</div></div><div class="opts"></div>`;
+      choose(s,o.map(y=>`<span class="fa" style="font-size:26px">${y}</span>`),o.indexOf(x.gap[0]),full(x),x.id)},
+    text(s){const x=TX[+s.id.slice(1)];let k=0,err=0;
+      st.innerHTML=`<p class="ask">Read it out loud, line by line</p><h2>${esc(x.t)}</h2>${txt(x)}`;
+      foot('<button class="txt" id="sh">Show the translation</button><button class="go" id="go">Answer 3 questions</button>');
+      $('#sh').onclick=e=>{$('.txt5',st).classList.add('on');e.target.remove()};
+      const ask=()=>{const q=x.q[k],o=shuf(q.slice(1));$('.txt5',st).classList.remove('on');
+          $('#qz')?.remove();st.insertAdjacentHTML('beforeend',`<div id="qz" style="display:grid;gap:12px"><h3>${k+1}. ${esc(q[0])}</h3><div class="opts"></div></div>`);
+          const el=$('.opts',st);el.innerHTML=o.map(y=>`<button>${esc(y)}</button>`).join('');foot('<span class="soft">The answer is in the text</span>');
+          const pick=n=>{const b=el.children[n];if(!b||b.disabled)return;if(o[n]!==q[1]){err++;b.classList.add('no');b.disabled=true;foot('<div class="msg"><h3>Not that one</h3>Look at the text again.</div>','no');return}
+            [...el.children].forEach(z=>z.disabled=true);b.classList.add('ok');key=null;k++;
+            foot(`<div class="msg"><h3>Correct</h3></div><button class="go" id="go">${k<3?'Next question':'Continue'}</button>`,'ok');
+            const nx=()=>{if(k<3)ask();else{S.dlg[s.id]=1;seen.add(s.id);save();next()}};$('#go').onclick=nx;$('#go').focus({preventScroll:true});key=e=>{if(e.key==='Enter'){e.preventDefault();nx()}}};
+          [...el.children].forEach((b,n)=>b.onclick=()=>pick(n));key=e=>{const n=+e.key-1;if(n>=0)pick(n)};$('#qz').scrollIntoView({block:'end'})};
+      $('#go').onclick=ask;key=e=>{if(e.key==='Enter'){e.preventDefault();ask()}}},
+    dlg(s){const g2=typeof s.id==='string',ln=g2&&DG[+s.id.slice(1)].ln,oth=g2&&DG.filter(z=>z&&z.id!==s.id).flatMap(z=>z.ln.filter((_,j)=>j%2)),
+      d=g2?[0,2,4,6].map(j=>[ln[j],ln[j+1],...shuf(oth).slice(0,2)]):D[s.id].map(r=>r.map(k=>P[k]));let k=0,err=0;
       st.innerHTML=`<p class="ask">Dialogue: your turn to reply</p><div id="ch" style="display:grid;gap:10px"></div><div class="opts"></div>`;
-      const ch=$('#ch'),bub=(x,me)=>ch.insertAdjacentHTML('beforeend',`<div class="bub ${me?'me':''}" ${me?'style="justify-self:end"':'style="justify-self:start"'}>${spk(x.id)}<div><b>${esc(x.tr)}</b><small>${esc(x.it)}</small></div></div>`);
+      const ch=$('#ch'),bub=(x,me)=>ch.insertAdjacentHTML('beforeend',`<div class="bub ${me?'me':''}" ${me?'style="justify-self:end"':'style="justify-self:start"'}>${spk(x.id)}<div>${g2?`<span class="fa" style="display:block;font-size:22px">${x.fa}</span>`:''}<b>${esc(x.tr)}</b><small>${esc(x.it)}</small></div></div>`);
       const line=()=>{const [a,b,...w]=d[k];ch.insertAdjacentHTML('beforeend',`<p class="soft" style="margin-top:8px">Line ${k+1} of ${d.length}</p>`);bub(a);play(a.id);const o=shuf([b,...w]),el=$('.opts',st);
         el.innerHTML=o.map(y=>`<button><span>${esc(y.tr)}</span><span class="fa">${y.fa}</span></button>`).join('');
         const pick=n=>{const bt=el.children[n];if(!bt||bt.disabled)return;if(o[n]!==b){err++;bt.classList.add('no');bt.disabled=true;foot(`<div class="msg"><h3>That doesn't fit here</h3>${esc(o[n].tr)} means "${esc(o[n].it)}"</div>`,'no');return}
           el.innerHTML='';bub(b,1);k++;key=null;
           foot('<span class="msg soft">Say your line out loud.</span><button class="go" id="go">Continue</button>','ok');play(b.id);
-          const nx=()=>{if(k<d.length)line();else{S.dlg[s.id]=1;seen.add('d'+s.id);save();next()}};$('#go').onclick=nx;$('#go').focus({preventScroll:true});key=e=>{if(e.key==='Enter'){e.preventDefault();nx()}}};
+          const nx=()=>{if(k<d.length)line();else{S.dlg[s.id]=1;seen.add(g2?s.id:'d'+s.id);save();next()}};$('#go').onclick=nx;$('#go').focus({preventScroll:true});key=e=>{if(e.key==='Enter'){e.preventDefault();nx()}}};
         [...el.children].forEach((b,n)=>b.onclick=()=>pick(n));key=e=>{const n=+e.key-1;if(n>=0)pick(n)};
         foot('<span class="soft">Choose your reply</span>');ch.lastElementChild.scrollIntoView({block:'center'})};
       line()}
   };
   const step=()=>{const s=q[i];key=null;st.onclick=null;$('.top .bar i').style.width=100*i/q.length+'%';scrollTo(0,0);E[s.k](s,P[s.id]||T[s.id]||K[s.id]||RD[s.id])};
   const end=()=>{const t=Math.max(1,Math.round(spent/60));quit();document.body.classList.add('busy');
-    const bad=[...miss].map(k=>P[k]||RD[k]).filter(Boolean),cn=(f,a,b)=>{const n=[...seen].filter(f).length;return n?`${n} ${n===1?a:b}`:''},got=[cn(k=>k[0]==='l','letter','letters'),cn(k=>k[0]==='r','word','words'),cn(k=>k[0]==='s','sentence','sentences'),cn(k=>P[k],'phrase','phrases')].filter(Boolean).join(', ')||'Review',pl=plan();
-    app.innerHTML=`<div class="ses" style="grid-template-rows:1fr"><div class="stage end">${POM}<h1>Done for today</h1><p>${got} in ${t} ${t===1?'minute':'minutes'}. ${cut?"Time's up: the rest will be waiting tomorrow.":"Tomorrow you'll see today's work again, before you forget it."}</p>${bad.length?`<div style="width:100%;text-align:left"><h3>Worth hearing again</h3><ul class="list">${bad.map(li).join('')}</ul></div>`:''}<button class="go" id="hm">Back to start</button>${pl.newP.length||pl.newR.length||cut?'':`<button class="txt" id="mr">${reading()?'Start the next lesson':'Give me more new phrases'}</button>`}</div></div>`;
+    const bad=[...miss].map(k=>P[k]||RD[k]).filter(Boolean),cn=(f,a,b)=>{const n=[...seen].filter(f).length;return n?`${n} ${n===1?a:b}`:''},got=[cn(k=>k[0]==='l','letter','letters'),cn(k=>/^[rv]\d/.test(k),'word','words'),cn(k=>/^[sg]\d/.test(k),'sentence','sentences'),cn(k=>/^t\d/.test(k),'text','texts'),cn(k=>P[k],'phrase','phrases')].filter(Boolean).join(', ')||'Review',pl=plan();
+    app.innerHTML=`<div class="ses" style="grid-template-rows:1fr"><div class="stage end">${POM}<h1>Done for today</h1><p>${got} in ${t} ${t===1?'minute':'minutes'}. ${cut?"Time's up: the rest will be waiting tomorrow.":"Tomorrow you'll see today's work again, before you forget it."}</p>${bad.length?`<div style="width:100%;text-align:left"><h3>Worth hearing again</h3><ul class="list">${bad.map(li).join('')}</ul></div>`:''}<button class="go" id="hm">Back to start</button>${pl.newP.length||pl.newR.length||pl.newG.length||cut||!more()?'':`<button class="txt" id="mr">${reading()||PH.every(x=>known(x.id))?'Start the next lesson':'Give me more new phrases'}</button>`}</div></div>`;
     scrollTo(0,0);$('#hm').onclick=()=>{document.body.classList.remove('busy');home()};const m=$('#mr');if(m)m.onclick=()=>run(plan(1))};
   step()};
 
@@ -287,23 +322,38 @@ const VERSI=[
 [['ببردش دمان تا به البرز کوه','bebordash damân tâ be alborz kuh','It swept him away to Mount Alborz,'],['که بودش بدانجا کنام از گروه','ke budash bedânjâ konâm az goruh','where it had its nest among its own.']],
 [['سوی بچگان برد تا بشکرند','su-ye bachchegân bord tâ beshkarand','It took him to its young, for them to devour,'],['بدان ناله زار او ننگرند','bedân nâle-ye zâr-e u nangarand','paying no heed to his desperate cries.']]];
 const cul=c=>`<ul class="list" style="margin:0">${c.ln.map((l,j)=>`<li>${spk(`${c.id}_${j}`,'Listen: '+l[1])}<div><span class="fa" style="display:block;text-align:left;font-size:25px">${l[0]}</span><b>${esc(l[1])}</b><span class="soft">${esc(l[2])}</span></div></li>`).join('')}</ul><p class="note">${esc(c.n)}</p>`;
+const tab=g=>`<table class="tab">${g.b.map(x=>`<tr><td class="fa">${x[0]}</td><td><b>${esc(x[1])}</b></td><td>${esc(x[2])}</td></tr>`).join('')}</table>`;
+const txt=x=>`<ul class="list txt5">${x.ln.map(l=>`<li>${spk(l.id,'Listen: '+l.tr)}<div><span class="fa" style="display:block;font-size:25px;text-align:right">${l.fa}</span><div class="tl"><b>${esc(l.tr)}</b><span class="soft">${esc(l.it)}</span></div></div></li>`).join('')}</ul>`;
+const N2=DATA.N2,N3=DATA.N3,gl=(a,b)=>`<div class="units">${G.slice(a,b).map((g,k)=>{const i=a+k;return`<a href="#g${i+1}"><h3>${i+1}. ${esc(g.t)}</h3><span class="soft">${Math.round(gp(i))}%</span><span class="soft">${esc(g.s)}</span><div class="bar"><i style="width:${gp(i)}%"></i></div></a>`}).join('')}</div>`;
+const gp=i=>{const a=G[i].ids;return a.reduce((n,k)=>n+Math.min(4,(S.c[k]||[0])[0])/4,0)/a.length*100};
+const more=()=>reading()||PH.some(x=>!known(x.id))||KU.some(x=>!known(x.id))||GSEQ.some(x=>!known(x.id));
 const li=x=>`<li>${spk(x.id,'Listen: '+x.tr)}<div><b>${esc(x.tr)}</b><span class="soft">${esc(x.it)}</span></div><span class="fa">${x.fa}</span></li>`;
 const pct=i=>U[i].f.reduce((a,_,k)=>a+Math.min(4,(S.c[`u${i}_${k}`]||[0])[0])/4,0)*10;
 const rp=i=>{const a=R[i].ids;return a.reduce((n,k)=>n+Math.min(4,(S.c[k]||[0])[0])/4,0)/a.length*100};
 const home=()=>{location.hash!=='#today'?location.hash='#today':route()};
 const V={
-  today(){const p=plan(),rd=reading(),n=p.newR.length+p.due.length+p.newP.length+p.newL.length+p.newC.length+(p.dl>=0?1:0),kn=PH.filter(x=>known(x.id)).length,dd=Object.keys(S.days).length;
-    const bits=[p.newR.length&&`lesson ${p.lesson+1} (${R[p.lesson].t.replace(/\?$/,'')})`,p.due.length&&`${p.due.length} to review`,p.newP.length&&`${p.newP.length} ${p.newP.length===1?'new phrase':'new phrases'}`,p.newL.length&&`${p.newL.length} ${p.newL.length>1?'new characters':'new character'}`,p.newC.length&&'a piece of culture',p.dl>=0&&'a dialogue'].filter(Boolean);
-    const more=rd||PH.some(x=>!known(x.id))||KU.some(x=>!known(x.id));
-    app.innerHTML=`<section class="hero">${WALL}<div class="in"><div class="t"><h1>${n?(dd?'Ready for today?':'Learn to read and write Farsi'):'All done for today'}</h1><p>${n?`${bits.join(', ').replace(/^./,c=>c.toUpperCase())}. About ${mins(p)} ${mins(p)===1?'minute':'minutes'}.`:'Your next review will show up when you need it.'}</p>${n?`<button class="go" id="s">${p.done?'Continue':'Start'}</button>`:more?`<button class="go" id="m">${rd?'Next lesson':'More new phrases'}</button>`:''}<a class="leggi" href="#painting">Read the verses in the painting</a></div></div></section>
-    <div class="in"><h2>Read and write</h2><p class="soft">Twelve lessons. Each sentence uses only letters you already know.</p><div class="units">${R.map((r,i)=>`<a href="#r${i+1}"><h3>${i+1}. ${esc(r.t)}</h3><span class="soft">${Math.round(rp(i))}%</span><span class="fa" style="font-size:24px;text-align:left">${r.l.map(n=>L[n][0]).join(' ')||esc(r.w.map(x=>x[0]).join(' '))}</span><div class="bar"><i style="width:${rp(i)}%"></i></div></a>`).join('')}</div><h2 style="margin-top:38px">Everyday phrases</h2><p class="soft">${rd?'These join your sessions once you can read. You can listen to them any time. ':''}${kn} of ${PH.length} phrases seen${dd?`, ${dd} ${dd===1?'day':'days'} of study`:''}.${canSave?'':" Warning: this browser isn't saving your progress."}</p><div class="units">${U.map((u,i)=>`<a href="#u${i+1}"><h3>${esc(u.t)}</h3><span class="soft">${Math.round(pct(i))}%</span><span class="soft">${esc(u.s)}</span><div class="bar"><i style="width:${pct(i)}%"></i></div></a>`).join('')}</div></div>`;
+  today(){const p=plan(),rd=reading(),n=p.newR.length+p.due.length+p.newP.length+p.newL.length+p.newC.length+(p.dl>=0?1:0)+p.newG.length+(p.tx>=0?1:0)+(p.dg>=0?1:0),kn=PH.filter(x=>known(x.id)).length,dd=Object.keys(S.days).length;
+    const bits=[p.newR.length&&`lesson ${p.lesson+1} (${R[p.lesson].t.replace(/\?$/,'')})`,p.newG.length&&`level ${p.glesson<N2?2:p.glesson<N3?3:4}, lesson ${p.glesson+1} (${G[p.glesson].t.replace(/\?$/,'')})`,p.due.length&&`${p.due.length} to review`,p.newP.length&&`${p.newP.length} ${p.newP.length===1?'new phrase':'new phrases'}`,p.newL.length&&`${p.newL.length} ${p.newL.length>1?'new characters':'new character'}`,p.newC.length&&'a piece of culture',p.tx>=0&&'a short text',(p.dl>=0||p.dg>=0)&&'a dialogue'].filter(Boolean);
+    app.innerHTML=`<section class="hero">${WALL}<div class="in"><div class="t"><h1>${n?(dd?'Ready for today?':'Learn to read and write Farsi'):'All done for today'}</h1><p>${n?`${bits.join(', ').replace(/^./,c=>c.toUpperCase())}. About ${mins(p)} ${mins(p)===1?'minute':'minutes'}.`:'Your next review will show up when you need it.'}</p>${n?`<button class="go" id="s">${p.done?'Continue':'Start'}</button>`:more()?`<button class="go" id="m">${rd||kn===PH.length?'Next lesson':'More new phrases'}</button>`:''}<a class="leggi" href="#painting">Read the verses in the painting</a></div></div></section>
+    <div class="in"><h2>Read and write</h2><p class="soft">Twelve lessons. Each sentence uses only letters you already know.</p><div class="units">${R.map((r,i)=>`<a href="#r${i+1}"><h3>${i+1}. ${esc(r.t)}</h3><span class="soft">${Math.round(rp(i))}%</span><span class="fa" style="font-size:24px;text-align:left">${r.l.map(n=>L[n][0]).join(' ')||esc(r.w.map(x=>x[0]).join(' '))}</span><div class="bar"><i style="width:${rp(i)}%"></i></div></a>`).join('')}</div><h2 style="margin-top:38px">Everyday phrases</h2><p class="soft">${rd?'These join your sessions once you can read. You can listen to them any time. ':''}${kn} of ${PH.length} phrases seen${dd?`, ${dd} ${dd===1?'day':'days'} of study`:''}.${canSave?'':" Warning: this browser isn't saving your progress."}</p><div class="units">${U.map((u,i)=>`<a href="#u${i+1}"><h3>${esc(u.t)}</h3><span class="soft">${Math.round(pct(i))}%</span><span class="soft">${esc(u.s)}</span><div class="bar"><i style="width:${pct(i)}%"></i></div></a>`).join('')}</div>
+    <h2 id="l2" style="margin-top:38px">Level 2: build your own sentences</h2><p class="soft">Eighteen lessons towards A2: past, future, "I want to", "if", and how to link ideas. Each has a short text to read, and every other lesson has a dialogue. They join your sessions after the phrases, or as soon as you open one.</p><p style="margin-top:8px"><a href="#verbs"><b>The 40 most useful verbs</b></a></p>${gl(0,N2)}
+    <h2 id="l3" style="margin-top:38px">Level 3: read real Persian</h2><p class="soft">Sixteen lessons on B1 grammar: "had gone", "it was built", "if I had known", the language of the news, and a poem by Sa'di. The texts are longer. This level follows level 2.</p><p style="margin-top:8px"><a href="#words"><b>Linking words and word building</b></a></p>${gl(N2,N3)}
+    <h2 id="l4" style="margin-top:38px">Level 4: two kinds of Persian</h2><p class="soft">Ten lessons towards B2: the words people write and the words they say, ta'ârof, proverbs, surprise, word families, and a conversation in verse by Hafez. This level follows level 3.</p><p style="margin-top:8px"><a href="#words"><b>Written and spoken words side by side</b></a></p>${gl(N3,G.length)}</div>`;
     const s=$('#s'),m=$('#m');if(s)s.onclick=()=>run(plan());if(m)m.onclick=()=>run(plan(1))},
   lesson(i){const r=R[i];app.innerHTML=`<div class="in"><a href="#today">Back to Today</a><h1 style="margin-top:12px">${i+1}. ${esc(r.t)}</h1><p class="note" style="margin-top:16px;max-width:66ch">${esc(r.tip)}</p><div class="row" style="margin-top:16px"><button class="go" id="ls">${r.ids.every(known)?'Practise again':'Start this lesson'}</button></div>${r.l.length?`<h2 style="margin-top:30px">Letters</h2><div class="abc three">${r.l.map(n=>`<div><span class="fa">${L[n][0]}</span><b>${esc(L[n][1])}, ${esc(L[n][2])}</b><small>${esc(L[n][3])}</small></div>`).join('')}</div>`:''}<h2 style="margin-top:30px">Words</h2><ul class="list">${r.w.map((_,k)=>li(RD[`r${i}_${k}`])).join('')}</ul><h2 style="margin-top:30px">Sentences</h2><ul class="list">${r.s.map((_,k)=>li(RD[`s${i}_${k}`])).join('')}</ul></div>`;
-    $('#ls').onclick=()=>run({due:[],newR:r.ids,newP:[],newL:[],newC:[],dl:-1})},
+    $('#ls').onclick=()=>run({due:[],newG:[],tx:-1,dg:-1,newR:r.ids,newP:[],newL:[],newC:[],dl:-1})},
+  level2(i){const g=G[i],all=g.ids.every(known),nw=g.ids.filter(k=>!known(k)),part=nw.length<g.ids.length&&nw.length,none={due:[],newR:[],newG:[],newP:[],newL:[],newC:[],dl:-1,tx:-1,dg:-1};
+    app.innerHTML=`<div class="in"><a href="#today">Back to Today</a><h1 style="margin-top:12px">${i+1}. ${esc(g.t)}</h1><p class="soft">${esc(g.s)}</p>${reading()?'<p class="note" style="margin-top:16px;max-width:66ch">This level is written in Farsi script. Finish the twelve reading lessons first and it will be much easier.</p>':''}<div class="row" style="margin-top:16px"><button class="go" id="ls">${all?'Practise again':part?'Continue this lesson':'Start this lesson'}</button></div>
+    <h2 style="margin-top:30px">How it works</h2><p style="margin-top:8px;max-width:66ch">${esc(g.p)}</p>${tab(g)}
+    <h2 style="margin-top:30px">Words</h2><ul class="list">${g.w.map((_,k)=>li(RD[`v${i}_${k}`])).join('')}</ul><h2 style="margin-top:30px">Sentences</h2><ul class="list">${g.q.map((_,k)=>li(RD[`g${i}_${k}`])).join('')}</ul>
+    <h2 style="margin-top:30px">Read: ${esc(g.x[0])}</h2>${txt(TX[i])}<div class="row" style="margin-top:14px"><button id="sh">Show the translation</button><button id="tq">Read and answer 3 questions</button></div>${DG[i]?`<h2 style="margin-top:30px">Dialogue: ${esc(DG[i].t)}</h2><p class="soft">In spoken Farsi, the way people really talk.</p><button id="dl" style="margin-top:12px">Try the dialogue</button>`:''}</div>`;
+    $('#ls').onclick=()=>run({...none,newG:all?g.ids:nw});$('#sh').onclick=e=>{e.target.textContent=$('.txt5').classList.toggle('on')?'Hide the translation':'Show the translation'};$('#tq').onclick=()=>run({...none,tx:i});if(DG[i])$('#dl').onclick=()=>run({...none,dg:i})},
+  verbs(){app.innerHTML=`<div class="in"><a href="#today">Back to Today</a><h1 style="margin-top:12px">The 40 most useful verbs</h1><p class="soft" style="max-width:66ch;margin:8px 0 6px">The present stem is the part you have to memorise. The past is regular: take the infinitive, drop -an, add the ending.</p><div class="vbs"><table class="tab"><tr><th>English</th><th>Infinitive</th><th>I do</th><th>I did</th></tr>${VB.map(v=>`<tr><td>${esc(v[6])}</td>${[0,2,4].map(j=>`<td><span class="fa">${v[j]}</span><b>${esc(v[j+1])}</b></td>`).join('')}</tr>`).join('')}</table></div></div>`},
+  words(){app.innerHTML=`<div class="in"><a href="#today">Back to Today</a><h1 style="margin-top:12px">Linking words and word building</h1><p class="soft" style="max-width:66ch;margin:8px 0 6px">A reference for longer texts. You don't have to memorise it: come back when you meet one of these.</p>${WB.map(([t,rows])=>`<h2 style="margin-top:30px">${esc(t)}</h2><div class="vbs"><table class="tab">${rows.map(v=>`<tr><td>${esc(v[2])}</td><td><span class="fa">${v[0]}</span><b>${esc(v[1])}</b></td><td>${v[3]?`<span class="fa">${v[3]}</span><b>${esc(v[4])}</b><small>${esc(v[5])}</small>`:''}</td></tr>`).join('')}</table></div>`).join('')}</div>`},
   unit(i){const u=U[i];app.innerHTML=`<div class="in"><a href="#today">Back to Today</a><h1 style="margin-top:12px">${esc(u.t)}</h1><p class="soft">${esc(u.s)}</p><div class="row" style="margin-top:16px"><button id="dl">Try the dialogue</button></div><ul class="list">${u.f.map((_,k)=>li(P[`u${i}_${k}`])).join('')}</ul></div>`;
-    $('#dl').onclick=()=>run({due:[],newR:[],newP:[],newL:[],newC:[],dl:i})},
+    $('#dl').onclick=()=>run({due:[],newR:[],newG:[],tx:-1,dg:-1,newP:[],newL:[],newC:[],dl:i})},
   phrases(){app.innerHTML=`<div class="in"><h1>Phrases</h1><p class="soft" style="margin:6px 0 16px">Search in English or Farsi. Accents don't matter.</p><input type="search" id="q" aria-label="Search for a phrase" placeholder="for example: how much"><div id="r"></div></div>`;
-    const f=$('#q'),d=()=>{const t=f.value.trim().toLowerCase(),k=fold(t);const h=U.map((u,i)=>{const m=PH.filter(x=>x.u===i&&(!t||x.it.toLowerCase().includes(t)||x.fa.includes(t)||(k&&fold(x.tr).includes(k))));return m.length?`<h2 style="margin-top:28px">${esc(u.t)}</h2><ul class="list">${m.map(li).join('')}</ul>`:''}).join('');$('#r').innerHTML=h||'<p style="margin-top:20px">No phrases found. Try a single word.</p>'};f.oninput=d;d()},
+    const f=$('#q'),d=()=>{const t=f.value.trim().toLowerCase(),k=fold(t);const h=U.map((u,i)=>{const m=PH.filter(x=>x.u===i&&(!t||x.it.toLowerCase().includes(t)||x.fa.includes(t)||(k&&fold(x.tr).includes(k))));return m.length?`<h2 style="margin-top:28px">${esc(u.t)}</h2><ul class="list">${m.map(li).join('')}</ul>`:''}).join('')+(t?(a=>a.length?`<h2 style="margin-top:28px">Reading lessons and levels 2 and 3</h2><ul class="list">${a.map(li).join('')}</ul>`:'')(Object.values(RD).filter(x=>x.it.toLowerCase().includes(t)||x.fa.includes(t)||(k&&fold(x.tr).includes(k)))):'');$('#r').innerHTML=h||'<p style="margin-top:20px">No phrases found. Try a single word.</p>'};f.oninput=d;d()},
   alphabet(){app.innerHTML=`<div class="in"><h1>Alphabet</h1><p class="soft">Farsi reads from right to left. Tap a letter to see it in words.</p><div id="ld"></div><div class="abc">${TR.filter(x=>!x.num).map(l=>`<button data-l="${l.i}" class="${known(l.id)?'':'new'}"><span class="fa">${l.fa}</span><small>${esc(l.s)}</small></button>`).join('')}</div><h2 style="margin-top:32px">Numbers</h2><div class="abc" style="direction:ltr">${N.map((n,i)=>`<button data-play="n${i}" class="${known('n'+i)?'':'new'}"><span class="fa">${n[0]}</span><small>${esc(n[1])}</small></button>`).join('')}</div><p class="soft" style="margin-top:14px">Characters you haven't met in a session yet are in grey.</p></div>`;
     $('.abc').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;const l=T['l'+b.dataset.l];$('#ld').innerHTML=`<div class="card" style="margin-top:16px"><div class="fa" style="font-size:44px">${forms(l)}</div><b>${esc(l.nm)}, ${esc(l.s)}</b><span>${esc(l.n)}</span><div class="gl">${l.w.map((w,j)=>`<span class="row">${spk(`w${l.i}_${j}`)}<span style="padding:0"><b class="fa" style="font-size:24px">${w[0]}</b>${esc(w[1])}, ${esc(w[2])}</span></span>`).join('')}</div></div>`;$('#ld').scrollIntoView({block:'center'})}},
   painting(){const t=n=>VERSI.slice(n,n+2).map(v=>`<p>${v.map(e=>esc(e[2])).join(' ')}</p>`).join('');
@@ -333,10 +383,10 @@ const SITES=[
 ["Clozemaster","https://www.clozemaster.com/blog/persian-farsi-duolingo/","Words learned inside whole sentences. Better from intermediate level."],
 ["Persian Online, University of Texas","https://sites.la.utexas.edu/persian_online_resources/","Free grammar with audio, including how written and spoken Farsi differ. Look here when a rule makes you curious."]];
 const route=()=>{if(document.body.classList.contains('busy')&&$('.ses')&&location.hash==='#today'&&!$('#hm')){return}
-  document.body.classList.remove('busy');const h=location.hash.slice(1)||'today',m=h.match(/^u(\d+)$/),m2=h.match(/^r(\d+)$/);
-  const k=m&&U[m[1]-1]?'today':V[h]&&h!=='unit'&&h!=='lesson'?h:'today',nk=k==='painting'?'culture':k;
+  document.body.classList.remove('busy');const h=location.hash.slice(1)||'today',m=h.match(/^u(\d+)$/),m2=h.match(/^r(\d+)$/),m3=h.match(/^g(\d+)$/);
+  const k=m&&U[m[1]-1]?'today':V[h]&&!['unit','lesson','level2'].includes(h)?h:'today',nk=k==='painting'?'culture':k==='verbs'||k==='words'?'today':k;
   document.querySelectorAll('#nav a').forEach(a=>a.getAttribute('href')==='#'+nk?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
-  m&&U[m[1]-1]?V.unit(m[1]-1):m2&&R[m2[1]-1]?V.lesson(m2[1]-1):V[k]();scrollTo(0,0)};
+  m&&U[m[1]-1]?V.unit(m[1]-1):m2&&R[m2[1]-1]?V.lesson(m2[1]-1):m3&&G[m3[1]-1]?V.level2(m3[1]-1):V[k]();scrollTo(0,0)};
 addEventListener('hashchange',route);route();
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(navigator.storage&&navigator.storage.persist&&location.protocol==='https:')navigator.storage.persist().catch(()=>{});
