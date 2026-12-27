@@ -1,5 +1,5 @@
 // download everything on first open, so the app works offline
-const V='farsi-abdc57fa4b',FILES=["./", "app.css", "app.js", "audio.js", "data.js", "end.jpg", "hero.jpg", "icon-192.png", "icon-512.png", "index.html", "manifest.webmanifest", "masc.js", "mini.jpg", "nunito.woff2", "vazirmatn.woff2"];
+const V='farsi-42048d6955',FILES=["./", "app.css", "app.js", "audio.js", "data.js", "end.jpg", "hero.jpg", "icon-192.png", "icon-512.png", "index.html", "manifest.webmanifest", "masc.js", "mini.jpg", "nunito.woff2", "vazirmatn.woff2"];
 addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>skipWaiting()))});
 addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('farsi-')&&x!==V).map(x=>caches.delete(x)))).then(()=>clients.claim()))});
 addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;
