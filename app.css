@@ -132,3 +132,10 @@ input[type=search],input[type=text],textarea,select{width:100%;border:2px solid 
 .ply{position:relative}.ply.nat::after{content:"";position:absolute;right:1px;top:1px;width:13px;height:13px;border-radius:50%;background:#1d7a45;border:2px solid #fff}
 .rec{border-bottom:2px solid var(--mist);padding:6px 0}.rec summary{font-weight:800;font-size:19px;cursor:pointer;padding:10px 0}.rec h3{font-size:16px;margin:8px 0 0}.rec .vf{margin:8px 0 12px}.rec .vf button{min-width:48px}#np{position:sticky;top:calc(env(safe-area-inset-top) + 8px);z-index:3}#np[hidden]{display:none}
 @media(min-width:900px){#np{top:78px}}
+#ntx{max-height:34vh;overflow:auto}#np{scroll-margin-top:8px}
+#ntx .tl{display:block;width:100%;text-align:right;background:none;border:0;padding:6px 8px;font-size:22px;line-height:1.9;color:inherit;font-weight:400}
+#ntx .tl[aria-current=true]{background:#fff;border-radius:10px}
+#ntx .fa{display:block}
+#ntx .en{display:block;font-size:16px;line-height:1.5;text-align:left}
+#ntx .en[hidden]{display:none}
+#ten{margin:4px 0 8px}
