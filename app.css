@@ -127,3 +127,8 @@ input[type=search],input[type=text],textarea,select{width:100%;border:2px solid 
 .cj{padding:2px 4px 26px}.cg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:22px 30px;margin-top:16px}.cg h3{margin:0;font-size:19px}.cg section>p.soft{font-size:15px;line-height:1.35;margin:2px 0 6px}
 .cg table{width:100%;border-collapse:collapse}.cg th{font-weight:400;color:var(--soft);text-align:left;padding:4px 10px 4px 0;font-size:15px;width:1%}.cg td{padding:4px 0;border-bottom:1px solid var(--mist);font-weight:700}.cg td.fa{text-align:right;font-weight:500;font-size:21px;padding-left:10px}.cg .one{display:flex;justify-content:space-between;align-items:center}.cg .one .fa{font-size:26px}
 @media(max-width:640px){.vh .x{display:none}.vh{grid-template-columns:repeat(3,1fr);gap:8px;padding-right:30px}.vh span:first-child{display:none}.vt summary{grid-template-columns:repeat(3,1fr);gap:2px 8px;padding-right:30px}.vt .en{grid-column:1/-1;font-weight:700}.vt .en small{font-weight:400}.vt summary .fa{font-size:20px}.vt summary b{font-size:15px;font-weight:600}}
+
+/* native speakers */
+.ply{position:relative}.ply.nat::after{content:"";position:absolute;right:1px;top:1px;width:13px;height:13px;border-radius:50%;background:#1d7a45;border:2px solid #fff}
+.rec{border-bottom:2px solid var(--mist);padding:6px 0}.rec summary{font-weight:800;font-size:19px;cursor:pointer;padding:10px 0}.rec h3{font-size:16px;margin:8px 0 0}.rec .vf{margin:8px 0 12px}.rec .vf button{min-width:48px}#np{position:sticky;top:calc(env(safe-area-inset-top) + 8px);z-index:3}#np[hidden]{display:none}
+@media(min-width:900px){#np{top:78px}}
