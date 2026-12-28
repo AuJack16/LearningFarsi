@@ -1,9 +1,9 @@
-@font-face{font-family:Nunito;src:url(nunito.woff2) format("woff2");font-weight:200 1000;font-display:swap}
+@font-face{font-family:"EB Garamond";src:url(garamond.woff2) format("woff2");font-weight:400 800;font-display:swap;size-adjust:110%}
 @font-face{font-family:Vazirmatn;src:url(vazirmatn.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{color-scheme:light;--sea:#0b9a97;--deep:#066a6b;--mist:#e3f5f3;--ink:#2b2016;--soft:#6a5a44;--red:#cf2746;--blush:#fde8ec;--sun:#ffc53d;--line:#cfe5e3}
 *{box-sizing:border-box;min-width:0}
 html{height:100%;scroll-padding-top:80px}
-body{margin:0;min-height:100%;background:#fff;color:var(--ink);font:17px/1.5 Nunito,ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom));overflow-x:clip}
+body{margin:0;min-height:100%;background:#fff;color:var(--ink);font:17px/1.5 "EB Garamond",Garamond,Georgia,serif;padding-bottom:calc(76px + env(safe-area-inset-bottom));overflow-x:clip}
 h1,h2,h3,p{margin:0}
 h1{font-size:clamp(32px,6vw,48px);line-height:1.08;font-weight:900;text-wrap:balance}
 h2{font-size:24px;line-height:1.2;font-weight:900}
