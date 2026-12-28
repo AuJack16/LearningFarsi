@@ -146,3 +146,4 @@ input[type=search],input[type=text],textarea,select{width:100%;border:2px solid 
 @media(max-width:520px){nav{gap:0;padding-left:2px;padding-right:2px}nav a{font-size:12.5px;padding-left:0;padding-right:0}}@media(max-width:400px){nav a{font-size:11.5px}}
 .art figure{margin:6px 0 12px;max-width:420px}.art img{width:100%;max-height:60vh;object-fit:contain;border-radius:18px}.art figcaption{font-size:14px}.art>p{max-width:66ch}
 .poem{max-width:640px;margin:14px 0;padding:12px 14px;background:var(--mist);border-radius:18px}.poem div{margin:8px 0}.poem .fa{display:block;font-size:24px;text-align:right}.poem div span+span{display:block}.art .src{font-size:14px;margin:10px 0}
+.rec[hidden]{display:none}
