@@ -154,3 +154,7 @@ input[type=search],input[type=text],textarea,select{width:100%;border:2px solid 
 @media(max-width:360px){nav a{font-size:13px}}
 .ban{margin:0 0 14px;text-align:center}.ban img{display:block;margin:0 auto;height:160px;width:auto;max-width:100%;object-fit:contain;border-radius:8px}.ban figcaption{font-size:13px;color:var(--soft);margin-top:5px}
 @media(min-width:900px){.ban img{height:230px}}
+button.txt.add{display:block;padding:8px 0 2px;font-size:15px;text-align:left}button.txt.add[aria-pressed="true"]{color:#1d7a45}
+.myf{margin:10px 0 4px}#myf[aria-pressed="true"]{background:var(--deep);color:#fff}
+@media(max-width:600px){.ban img{height:118px}.ban{margin-bottom:10px}.ban figcaption{font-size:12px;margin-top:3px}}
+@media(max-width:600px){#fl{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px}#fl button{flex:none}.sub.lang{gap:6px}.sub.lang a{min-height:44px;padding:7px 6px;font-size:15px}.myf{margin:8px 0 2px}}

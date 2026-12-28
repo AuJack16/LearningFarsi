@@ -29,10 +29,15 @@ const K=Object.fromEntries(C.map((c,i)=>['c'+i,{id:'c'+i,i,k:c[0],t:c[1],ln:c[2]
 /* ---------- memory ---------- */
 const KEY='farsi-ogni-giorno', GAP=[0,1,3,7,16,35,75,150];
 const day=(d=new Date())=>Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()))/864e5);
-let S={v:1,c:{},days:{},dlg:{},min:15};
+let S={v:1,c:{},days:{},dlg:{},mw:{},min:15};
+/* my words: saved from the dictionary. S.mw[key] = [farsi, latin, english, recording]; the review card is S.c['m:'+key] */
+const mwTxt=t=>String(t??'').replace(/[<>&"\\]/g,'').slice(0,200),mwKey=(f,e)=>mwTxt(`${f}|${e}`).slice(0,90),
+  mwRef=v=>/^([rvw]\d+_\d+|[0-9a-f]{2}:[^\/\\?#"<>]+\.(wav|ogg|oga|mp3|flac))$/.test(v)?v:'',
+  mine=id=>{const w=id.startsWith('m:')&&S.mw[id.slice(2)];return w?{id,my:1,w:1,fa:w[0],tr:w[1],it:w[2],au:w[3]}:undefined};
 const clean=o=>{ // only accept known keys and numbers, from storage or a pasted code
-  const r={v:1,c:{},days:{},dlg:{},min:[5,10,15].includes(o.min)?o.min:15},n=x=>Number.isFinite(x)&&x>=0;
-  for(const k in o.c||{})if((P[k]||T[k]||K[k]||RD[k])&&Array.isArray(o.c[k])&&o.c[k].length===4&&o.c[k].every(n)&&o.c[k][0]>=1)r.c[k]=[Math.min(o.c[k][0]|0,GAP.length-1),...o.c[k].slice(1)];
+  const r={v:1,c:{},days:{},dlg:{},mw:{},min:[5,10,15].includes(o.min)?o.min:15},n=x=>Number.isFinite(x)&&x>=0;
+  for(const k in o.mw||{}){const w=o.mw[k];if(k!=='__proto__'&&k===mwTxt(k)&&Array.isArray(w)&&w[0])r.mw[k]=[mwTxt(w[0]),mwTxt(w[1]),mwTxt(w[2]),mwRef(w[3])]}
+  for(const k in o.c||{})if((P[k]||T[k]||K[k]||RD[k]||(k.startsWith('m:')&&Object.hasOwn(r.mw,k.slice(2))))&&Array.isArray(o.c[k])&&o.c[k].length===4&&o.c[k].every(n)&&o.c[k][0]>=1)r.c[k]=[Math.min(o.c[k][0]|0,GAP.length-1),...o.c[k].slice(1)];
   for(const k in o.days||{})if(/^\d{5}$/.test(k)&&n(o.days[k]))r.days[k]=o.days[k];
   for(const k in o.dlg||{})if(D[k]||(/^[te]\d+$/.test(k)&&(k[0]==='t'?TX:DG)[k.slice(1)]))r.dlg[k]=1;
   if(o.skip)r.skip=1;if(o.nat===0)r.nat=0;if(o.en===1)r.en=1;
@@ -77,11 +82,14 @@ const loadBin=()=>SB?Promise.resolve(SB):sbWait??=(async()=>{await loadSent();co
 let svUrl='';
 const sentUrl=async(off,len)=>{const b=await loadBin();if(svUrl)URL.revokeObjectURL(svUrl);return svUrl=URL.createObjectURL(b.slice(off,off+len,'audio/mpeg'))};
 setTimeout(()=>loadSent().catch(()=>{}),500);
-const play=async(id,slow)=>{nstop();au.pause();
+const play=async(id,slow)=>{nstop();au.pause();cm.pause();
+  if(id.startsWith('m:')){const v=mine(id)?.au;if(!v)return;return v.includes(':')?playRec(v,slow):play(v,slow)}
   if(!hasNat(id)&&S.nat!==0&&SV?.m[id]){try{return synth(id,slow,await sentUrl(...SV.m[id]))}catch(e){}}if(hasNat(id)){const u=pkurl('w:'+id);if(u)return synth(id,slow,u);if(navigator.onLine!==false&&await native(id,slow))return}return synth(id,slow)};
 const ICO='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9.5v5a1 1 0 0 0 1 1h3.2l4.6 3.8A1 1 0 0 0 13.4 18.500V5.500a1 1 0 0 0-1.600-.8L7.200 8.500H4a1 1 0 0 0-1 1z"/><path d="M16.300 8.300a5 5 0 0 1 0 7.400M18.800 5.600a9 9 0 0 1 0 12.800" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-const spk=(id,l='Listen')=>`<button class="ply${hasNat(id)?' nat':''}" data-play="${id}" aria-label="${l}${hasNat(id)?' (native speaker)':''}">${ICO}</button>`;
-const both=id=>`<div class="row" style="justify-content:center">${spk(id)}<button data-slow="${id}">Slow</button></div>`;
+const playRec=async(v,slow)=>{const u=cmurl(v);let s=u;try{const m=await(await caches.open(RC)).match(u);if(m)s=URL.createObjectURL(await m.blob())}catch(e){}
+  if(cm.src.startsWith('blob:'))URL.revokeObjectURL(cm.src);cm.onerror=null;cm.src=s;cm.playbackRate=cm.defaultPlaybackRate=slow?.65:1;cm.play().catch(()=>{})};
+const spk=(id,l='Listen')=>id.startsWith('m:')?(mine(id)?.au?`<button class="ply${mine(id).au.includes(':')?' nat':''}" data-play="${esc(id)}" aria-label="${esc(l)}">${ICO}</button>`:'<span class="nop"></span>'):`<button class="ply${hasNat(id)?' nat':''}" data-play="${id}" aria-label="${l}${hasNat(id)?' (native speaker)':''}">${ICO}</button>`;
+const both=id=>id.startsWith('m:')&&!mine(id)?.au?'':`<div class="row" style="justify-content:center">${spk(id)}<button data-slow="${id}">Slow</button></div>`;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-play],[data-slow]');if(b)play(b.dataset.play||b.dataset.slow,!!b.dataset.slow)});
 
 /* ---------- helpers ---------- */
@@ -112,11 +120,13 @@ const plan=(extra)=>{
   const newL=some?TR.filter(x=>x.num&&!known(x.id)).slice(0,Math.ceil(nl*room)):[];
   const dl=rd?-1:D.findIndex((_,i)=>!S.dlg[i]&&U[i].f.every((_,k)=>known(`u${i}_${k}`)));
   const newC=some?KU.filter(x=>!known(x.id)).slice(0,1):[];
-  return{newG,glesson:newG.length?gx.r:-1,tx,dg,newR,lesson:nx,newC,due:due.slice(0,cap),left:Math.max(0,due.length-cap),newP,newL,dl,done}};
-const mins=p=>Math.max(1,Math.min(S.min,Math.round((p.due.length*13+p.newR.reduce((a,k)=>a+(k[0]==='l'?50:k[0]==='r'?38:80),0)+(p.newG||[]).reduce((a,k)=>a+(k[0]==='v'?34:62),0)+(p.tx>=0?80:0)+(p.dg>=0?75:0)+p.newP.length*62+p.newL.length*45+p.newC.length*55+(p.dl>=0?60:0))/60)));
+  const newM=Object.keys(S.mw).filter(k=>!known('m:'+k)).slice(0,{5:2,10:4,15:6}[S.min]).map(k=>'m:'+k);
+  return{newM,newG,glesson:newG.length?gx.r:-1,tx,dg,newR,lesson:nx,newC,due:due.slice(0,cap),left:Math.max(0,due.length-cap),newP,newL,dl,done}};
+const mins=p=>Math.max(1,Math.min(S.min,Math.round((p.due.length*13+p.newR.reduce((a,k)=>a+(k[0]==='l'?50:k[0]==='r'?38:80),0)+(p.newG||[]).reduce((a,k)=>a+(k[0]==='v'?34:62),0)+(p.tx>=0?80:0)+(p.dg>=0?75:0)+p.newP.length*62+p.newL.length*45+p.newC.length*55+(p.dl>=0?60:0)+(p.newM||[]).length*40)/60)));
 
 /* ---------- exercises ---------- */
 const kindFor=(x,b)=>{ // the older the phrase, the more the exercise asks you to produce it
+  if(x.my){const n=S.c[x.id][2];return b<=1?'wread':b===2?'pick':plain(x.fa).length<=13?['ink','wread','pick'][n%3]:['wread','pick'][n%2]}
   if(x.g&&!x.w)return b<=1?'build':b===2?'ggap':b===3?'hear':['say','ggap','build','wread'][S.c[x.id][2]%4];
   if(RD[x.id]){const n=S.c[x.id][2],sh=plain(x.fa).length<=13;
     return x.w?b<=1?'spell':b===2?'wread':b===3?'ink':['spell','ink','wread'][n%3]:b<=1?'build':b===2?'wread':b===3?'spell':[sh?'ink':'spell','build','wread'][n%3]}
@@ -127,9 +137,10 @@ const kindFor=(x,b)=>{ // the older the phrase, the more the exercise asks you t
   return[ty,'hear','say'][(S.c[x.id][2])%3]};
 const sess=(p)=>{
   const q=[],add=(t,k,id,first)=>q.push({t,k,id,first});
-  p.due.forEach((id,j)=>add(j*1.15,P[id]||RD[id]?kindFor(P[id]||RD[id],S.c[id][0]):K[id]?'cgap':T[id].num?'num':['lsound','lfind','lmem'][S.c[id][2]%3],id));
+  p.due.forEach((id,j)=>add(j*1.15,P[id]||RD[id]||mine(id)?kindFor(P[id]||RD[id]||mine(id),S.c[id][0]):K[id]?'cgap':T[id].num?'num':['lsound','lfind','lmem'][S.c[id][2]%3],id));
   const w=Math.min(4,p.due.length);
   p.newP.forEach((x,i)=>{const t=w+i*4;add(t,'intro',x.id);add(t+.1,'hear',x.id,1);add(t+5.3,words(x).length>1?'build':'pick',x.id);add(t+11.3,'say',x.id)});
+  (p.newM||[]).forEach((id,i)=>{const t=w+1+i*3;add(t,'myintro',id);add(t+2.5,'wread',id,1)});
   p.newL.forEach((x,i)=>{const t=w+2+i*6;add(t,'nintro',x.id);add(t+2.2,'num',x.id,1)});
   { // reading lesson: see it, trace it, use it in words, then in a sentence
     const ls=p.newR.filter(k=>k[0]==='l'),ws=p.newR.filter(k=>k[0]==='r'),ss=p.newR.filter(k=>k[0]==='s'),f=k=>known(k)?0:1;let t=w;
@@ -182,9 +193,13 @@ const run=p=>{
     const bs=[...el.children],pick=n=>{if(bs[0].disabled)return;bs.forEach(b=>b.disabled=true);bs[right].classList.add('ok');if(n!==right)bs[n].classList.add('no');if(say)play(say);result(s,n===right,x)};
     bs.forEach((b,n)=>b.onclick=()=>pick(n));foot('<span class="soft">Choose an answer</span>');
     key=e=>{const n=+e.key-1;if(bs[n])pick(n)}};
-  const others=(x,f)=>{if(RD[x.id])return rest(x);const same=PH.filter(y=>y.u===x.u&&f(y)!==f(x)),kn=PH.filter(y=>known(y.id)&&y.u!==x.u&&f(y)!==f(x));return shuf(shuf(same).slice(0,3).concat(shuf(kn).slice(0,2))).slice(0,2)};
-  const rest=x=>{if(x.g){const a=Object.values(RD).filter(y=>y.g&&!y.w===!x.w&&y.it!==x.it),n=a.filter(y=>known(y.id)&&Math.abs(y.r-x.r)<4),m=shuf(a.filter(y=>y.r===x.r));return shuf([...new Set([...shuf(n).slice(0,2),...m])].slice(0,2))}const a=Object.values(RD).filter(y=>!y.g&&!y.w===!x.w&&y.it!==x.it),n=a.filter(y=>known(y.id)||y.r<=x.r);return shuf(shuf(n).slice(0,2).concat(shuf(a.filter(y=>y.r>x.r)).slice(0,2-Math.min(2,n.length))))};
+  const others=(x,f)=>{if(RD[x.id]||x.my)return rest(x);const same=PH.filter(y=>y.u===x.u&&f(y)!==f(x)),kn=PH.filter(y=>known(y.id)&&y.u!==x.u&&f(y)!==f(x));return shuf(shuf(same).slice(0,3).concat(shuf(kn).slice(0,2))).slice(0,2)};
+  const rest=x=>{if(x.my){const all=[...Object.keys(S.mw).map(k=>mine('m:'+k)),...Object.values(RD).filter(y=>y.w)].filter(y=>y.it!==x.it&&y.fa!==x.fa);return shuf(all).filter((y,j,a)=>a.findIndex(z=>z.it===y.it)===j).slice(0,2)}
+    if(x.g){const a=Object.values(RD).filter(y=>y.g&&!y.w===!x.w&&y.it!==x.it),n=a.filter(y=>known(y.id)&&Math.abs(y.r-x.r)<4),m=shuf(a.filter(y=>y.r===x.r));return shuf([...new Set([...shuf(n).slice(0,2),...m])].slice(0,2))}const a=Object.values(RD).filter(y=>!y.g&&!y.w===!x.w&&y.it!==x.it),n=a.filter(y=>known(y.id)||y.r<=x.r);return shuf(shuf(n).slice(0,2).concat(shuf(a.filter(y=>y.r>x.r)).slice(0,2-Math.min(2,n.length))))};
   const E={
+    myintro(s,x){seen.add(x.id);
+      st.innerHTML=`<p class="ask">One of your words</p><div class="card"><div class="big fa">${esc(x.fa)}</div><div style="font-size:24px;font-weight:900">${esc(x.tr)}</div><div style="font-size:20px">${esc(x.it)}</div>${both(x.id)}</div>`;
+      foot('<span class="msg soft">Read it from right to left, out loud.</span><button class="go" id="go"></button>');go('Next');play(x.id)},
     wintro(s,x){seen.add(x.id);
       st.innerHTML=`<p class="ask">New word</p><div class="card"><div class="fa soft" style="font-size:28px">${[...plain(x.fa).replace(/ /g,'')].join(' + ')}</div><div class="big fa">${x.fa}</div><div style="font-size:24px;font-weight:900">${esc(x.tr)}</div><div style="font-size:20px">${esc(x.it)}</div>${both(x.id)}</div>`;
       foot('<span class="msg soft">Read it from right to left, out loud.</span><button class="go" id="go"></button>');go('Next');play(x.id)},
@@ -316,9 +331,9 @@ const run=p=>{
         foot('<span class="soft">Choose your reply</span>');ch.lastElementChild.scrollIntoView({block:'center'})};
       line()}
   };
-  const step=()=>{const s=q[i];key=null;st.onclick=null;$('.top .bar i').style.width=100*i/q.length+'%';scrollTo(0,0);E[s.k](s,P[s.id]||T[s.id]||K[s.id]||RD[s.id])};
+  const step=()=>{const s=q[i];key=null;st.onclick=null;$('.top .bar i').style.width=100*i/q.length+'%';scrollTo(0,0);E[s.k](s,P[s.id]||T[s.id]||K[s.id]||RD[s.id]||mine(s.id))};
   const end=()=>{const t=Math.max(1,Math.round(spent/60));quit();fin()[day()]=1;save();document.body.classList.add('busy');
-    const bad=[...miss].map(k=>P[k]||RD[k]).filter(Boolean),cn=(f,a,b)=>{const n=[...seen].filter(f).length;return n?`${n} ${n===1?a:b}`:''},got=[cn(k=>k[0]==='l','letter','letters'),cn(k=>/^[rv]\d/.test(k),'word','words'),cn(k=>/^[sg]\d/.test(k),'sentence','sentences'),cn(k=>/^t\d/.test(k),'text','texts'),cn(k=>P[k],'phrase','phrases')].filter(Boolean).join(', ')||'Review',pl=plan();
+    const bad=[...miss].map(k=>P[k]||RD[k]||mine(k)).filter(Boolean),cn=(f,a,b)=>{const n=[...seen].filter(f).length;return n?`${n} ${n===1?a:b}`:''},got=[cn(k=>k[0]==='l','letter','letters'),cn(k=>/^([rv]\d|m:)/.test(k),'word','words'),cn(k=>/^[sg]\d/.test(k),'sentence','sentences'),cn(k=>/^t\d/.test(k),'text','texts'),cn(k=>P[k],'phrase','phrases')].filter(Boolean).join(', ')||'Review',pl=plan();
     app.innerHTML=`<div class="ses" style="grid-template-rows:1fr"><div class="stage end">${POM}<h1>Done for today</h1><p>${got} in ${t} ${t===1?'minute':'minutes'}. ${cut?"Time's up: the rest will be waiting tomorrow.":"Tomorrow you'll see today's work again, before you forget it."}</p>${bad.length?`<div style="width:100%;text-align:left"><h3>Worth hearing again</h3><ul class="list">${bad.map(li).join('')}</ul></div>`:''}<button class="go" id="hm">Back to start</button>${pl.newP.length||pl.newR.length||pl.newG.length||cut||!more()?'':`<button class="txt" id="mr">${reading()||PH.every(x=>known(x.id))?'Start the next lesson':'Give me more new phrases'}</button>`}</div></div>`;
     scrollTo(0,0);$('#hm').onclick=()=>{document.body.classList.remove('busy');home()};const m=$('#mr');if(m)m.onclick=()=>run(plan(1))};
   step()};
@@ -576,8 +591,8 @@ const numBind=()=>{
   $('#nm').onclick=e=>{const b=e.target.closest('[data-max]');if(!b)return;NQ.max=+b.dataset.max;$('#nm').querySelectorAll('button').forEach(z=>z.setAttribute('aria-pressed',z===b));$('#nq').innerHTML=''};
   app.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{numStop();NQ={max:NQ.max,mode:b.dataset.mode,left:10,ok:0};numAsk()})};
 const V={
-  today(){const p=plan(),rd=reading(),n=p.newR.length+p.due.length+p.newP.length+p.newL.length+p.newC.length+(p.dl>=0?1:0)+p.newG.length+(p.tx>=0?1:0)+(p.dg>=0?1:0),kn=PH.filter(x=>known(x.id)).length,dd=Object.keys(S.days).length;
-    const bits=[p.newR.length&&`lesson ${p.lesson+1} (${R[p.lesson].t.replace(/\?$/,'')})`,p.newG.length&&`level ${p.glesson<N2?2:p.glesson<N3?3:4}, lesson ${p.glesson+1} (${G[p.glesson].t.replace(/\?$/,'')})`,p.due.length&&`${p.due.length} to review`,p.newP.length&&`${p.newP.length} ${p.newP.length===1?'new phrase':'new phrases'}`,p.newL.length&&`${p.newL.length} ${p.newL.length>1?'new characters':'new character'}`,p.newC.length&&'a piece of culture',p.tx>=0&&'a short text',(p.dl>=0||p.dg>=0)&&'a dialogue'].filter(Boolean);
+  today(){const p=plan(),rd=reading(),n=p.newM.length+p.newR.length+p.due.length+p.newP.length+p.newL.length+p.newC.length+(p.dl>=0?1:0)+p.newG.length+(p.tx>=0?1:0)+(p.dg>=0?1:0),kn=PH.filter(x=>known(x.id)).length,dd=Object.keys(S.days).length;
+    const bits=[p.newR.length&&`lesson ${p.lesson+1} (${R[p.lesson].t.replace(/\?$/,'')})`,p.newG.length&&`level ${p.glesson<N2?2:p.glesson<N3?3:4}, lesson ${p.glesson+1} (${G[p.glesson].t.replace(/\?$/,'')})`,p.due.length&&`${p.due.length} to review`,p.newP.length&&`${p.newP.length} ${p.newP.length===1?'new phrase':'new phrases'}`,p.newL.length&&`${p.newL.length} ${p.newL.length>1?'new characters':'new character'}`,p.newC.length&&'a piece of culture',p.newM.length&&`${p.newM.length} of your words`,p.tx>=0&&'a short text',(p.dl>=0||p.dg>=0)&&'a dialogue'].filter(Boolean);
     app.innerHTML=`<section class="hero">${WALL}<div class="in"><div class="t"><h1>${n?(dd?'Ready for today?':'Learn to read and write Farsi'):'All done for today'}</h1>${flame()}<p>${n?`${bits.join(', ').replace(/^./,c=>c.toUpperCase())}. About ${mins(p)} ${mins(p)===1?'minute':'minutes'}.`:'Your next review will show up when you need it.'}</p>${n?`<button class="go" id="s">${p.done?'Continue':'Start'}</button>`:more()?`<button class="go" id="m">${rd||kn===PH.length?'Next lesson':'More new phrases'}</button>`:''}<a class="leggi" href="#painting">Read the verses in the painting</a></div></div></section>
     <div class="in"><h2>Read and write</h2><p class="soft">Twelve lessons. Each sentence uses only letters you already know.</p><div class="units">${R.map((r,i)=>`<a href="#r${i+1}"><h3>${i+1}. ${esc(r.t)}</h3><span class="soft">${Math.round(rp(i))}%</span><span class="fa" style="font-size:24px;text-align:left">${r.l.map(n=>L[n][0]).join(' ')||esc(r.w.map(x=>x[0]).join(' '))}</span><div class="bar"><i style="width:${rp(i)}%"></i></div></a>`).join('')}</div><h2 style="margin-top:38px">Everyday phrases</h2><p class="soft">${rd?'These join your sessions once you can read. You can listen to them any time. ':''}${kn} of ${PH.length} phrases seen${dd?`, ${dd} ${dd===1?'day':'days'} of study`:''}.${canSave?'':" Warning: this browser isn't saving your progress."}</p><div class="units">${U.map((u,i)=>`<a href="#u${i+1}"><h3>${esc(u.t)}</h3><span class="soft">${Math.round(pct(i))}%</span><span class="soft">${esc(u.s)}</span><div class="bar"><i style="width:${pct(i)}%"></i></div></a>`).join('')}</div>
     <h2 id="l2" style="margin-top:38px">Level 2: build your own sentences</h2><p class="soft">Eighteen lessons towards A2: past, future, "I want to", "if", and how to link ideas. Each has a short text to read, and every other lesson has a dialogue. They join your sessions after the phrases, or as soon as you open one.</p><p style="margin-top:8px"><a href="#verbs"><b>500 verbs with all their tenses, and a search</b></a></p>${gl(0,N2)}
@@ -614,19 +629,26 @@ const V={
   register(){const cell=([f,l])=>`<span class="fa">${esc(f)}</span><b>${esc(l)}</b>`;app.innerHTML=`<div class="in">${tabs('register')}<p class="soft" style="max-width:66ch">Farsi changes in two different ways. <b>Written or spoken</b> is about how words sound and which ones you pick. <b>Polite or familiar</b> is about who you are talking to. You can speak in the spoken way and still be polite: حالتون چطوره؟ (hâletun chetore?).</p>${RG.map(([t,x,h,r])=>`<h2 style="margin-top:30px">${esc(t)}</h2><p style="max-width:66ch;margin-top:6px">${esc(x)}</p><div class="vbs"><table class="tab"><tr>${h.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>${r.map(([e,a,b])=>`<tr><td>${esc(e)}</td><td>${cell(a)}</td><td>${cell(b)}</td></tr>`).join('')}</table></div>`).join('')}<h2 style="margin-top:30px">Ta'ârof</h2><p style="max-width:66ch;margin-top:6px">Ta'ârof is the Iranian ritual of courtesy. Offers are often refused once or twice before they are accepted, so offer again, and don't take the first “no” as final. When it is offered to you, a polite refusal comes first.</p>${rows(TRF)}<h2 style="margin-top:30px">Go further</h2><p style="max-width:66ch;margin-top:6px">In <a href="#grammar">Grammar</a>, search for “Polite conversation” or “Spoken and written”. <a href="#words">Linking words and word building</a> has longer tables. Level 4 on <a href="#today">Home</a> has lessons on both.</p></div>`},
   writing(){app.innerHTML=`<div class="in">${tabs('writing')}<p class="soft">How Farsi is written, one rule at a time.</p>${WR.map(([t,x,r])=>`<h2 style="margin-top:30px">${esc(t)}</h2><p style="max-width:66ch;margin-top:6px">${esc(x)}</p>${rows(r)}`).join('')}</div>`},
   wordlist(){if(!DX&&!V.noDict){loadDict().then(()=>{if(location.hash==='#wordlist'){const t=$('#q')?.value;V.wordlist();if(t){$('#q').value=t;$('#q').oninput()}}},()=>{V.noDict=1;if(location.hash==='#wordlist'){V.wordlist();V.noDict=0}})}
-    const all=wordlist(),first=[...'آابپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی'];let n=100,letter='';
-    app.innerHTML=`<div class="in">${tabs('wordlist')}<p class="soft">${all.length.toLocaleString('en')} words and word forms. Search in Farsi, English or Latin letters.</p>${DX?'<p class="soft" style="font-size:15px">The words of the lessons, plus the Persian entries of <a href="https://en.wiktionary.org/wiki/Category:Persian_lemmas" target="_blank" rel="noopener">Wiktionary</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>), extracted with Wiktextract (kaikki.org) and shortened; some are Persian translations listed under English words. Lesson words come first in search results. A green dot on a button of a dictionary word means a recording of a person from <a href="https://commons.wikimedia.org/wiki/Category:Persian_pronunciation" target="_blank" rel="noopener">Wikimedia Commons</a> (free licences; the speaker is named in the file there). It needs the internet, unless you <a href="#more">save the recordings on this device</a>.</p>':`<p class="soft">${V.noDict?'The large dictionary could not be loaded. Open this page once with internet.':'Loading the large dictionary…'}</p>`}<input type="search" id="q" aria-label="Search for a word" placeholder="for example: water, آب, âb"><div class="vf" id="fl" role="group" aria-label="First letter" style="direction:rtl">${first.map(c=>`<button data-c="${c}" aria-pressed="false" class="fa">${c}</button>`).join('')}</div><p id="wc" class="soft" role="status"></p><ul class="list" id="r"></ul><button id="mo" hidden>Show more</button></div>`;
+    const all=wordlist(),first=[...'آابپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی'];let n=100,letter='',my=false;
+    const myCount=()=>{$('#myf').textContent=`My words (${Object.keys(S.mw).length})`;$('#myf').setAttribute('aria-pressed',my)},
+      key=w=>mwKey(w.f,w.e[0]),addB=k=>`<button type="button" class="txt add" data-my="${esc(k)}" aria-pressed="${Object.hasOwn(S.mw,k)}">${Object.hasOwn(S.mw,k)?'✓ In my words (remove)':'+ Add to my words'}</button>`;
+    app.innerHTML=`<div class="in">${tabs('wordlist')}<input type="search" id="q" aria-label="Search for a word" placeholder="Search: water, آب, âb"><p class="myf"><button type="button" id="myf" aria-pressed="false"></button></p><div class="vf" id="fl" role="group" aria-label="First letter" style="direction:rtl">${first.map(c=>`<button data-c="${c}" aria-pressed="false" class="fa">${c}</button>`).join('')}</div><p id="wc" class="soft" role="status"></p><ul class="list" id="r"></ul><button id="mo" hidden>Show more</button><p class="soft" style="margin-top:26px">${all.length.toLocaleString('en')} words and word forms. Search in Farsi, English or Latin letters. Words you add with "Add to my words" come into your daily sessions.</p>${DX?'<p class="soft" style="font-size:15px">The words of the lessons, plus the Persian entries of <a href="https://en.wiktionary.org/wiki/Category:Persian_lemmas" target="_blank" rel="noopener">Wiktionary</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>), extracted with Wiktextract (kaikki.org) and shortened; some are Persian translations listed under English words. Lesson words come first in search results. A green dot on a button of a dictionary word means a recording of a person from <a href="https://commons.wikimedia.org/wiki/Category:Persian_pronunciation" target="_blank" rel="noopener">Wikimedia Commons</a> (free licences; the speaker is named in the file there). It needs the internet, unless you <a href="#more">save the recordings on this device</a>.</p>':`<p class="soft">${V.noDict?'The large dictionary could not be loaded. Open this page once with internet.':'Loading the large dictionary…'}</p>`}</div>`;
     const q=$('#q'),ar=t=>t.replace(/[\u064b-\u0652\u200c\s]/g,'').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[أآ]/g,'ا'),
-    d=()=>{const t=q.value.trim().toLowerCase();let h;
-      if(!t)h=all.filter(w=>!letter||w.f[0]===letter);
+    d=()=>{const t=q.value.trim().toLowerCase();let h;myCount();
+      if(my){h=Object.entries(S.mw).map(([k,w])=>({sk:k,f:w[0],l:w[1],e:w[2].split('; '),id:w[3]&&!w[3].includes(':')?w[3]:'',v:w[3].includes(':')?w[3]:''})).filter(w=>!t||w.f.includes(t)||w.e[0].toLowerCase().includes(t)||fold(w.l).includes(fold(t)||'§'))}
+      else if(!t)h=all.filter(w=>!letter||w.f[0]===letter);
       else if(/[\u0600-\u06ff]/.test(t)){const a=ar(t);h=all.filter(w=>(w.a??=ar(w.f)).includes(a)).sort((x,y)=>(x.a!==a)-(y.a!==a)||!!x.x-!!y.x||(!x.a.startsWith(a))-(!y.a.startsWith(a))||x.a.length-y.a.length)}
       else{const k=fold(t),re=new RegExp('(^|[^a-z])'+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i'),score=w=>w.e.some(e=>e.toLowerCase()===t||e.toLowerCase()==='to '+t)?0:k&&(w.k??=fold(w.l))===k?1:w.e.some(e=>re.test(e))?2:k.length>1&&(w.k??=fold(w.l)).startsWith(k)?3:9;h=all.map(w=>[score(w),w]).filter(x=>x[0]<9).sort((a,b)=>a[0]-b[0]||!!a[1].x-!!b[1].x||a[1].f.length-b[1].f.length).map(x=>x[1])}
-      $('#wc').textContent=t||letter?`${h.length.toLocaleString('en')} found`:'';
-      $('#r').innerHTML=h.slice(0,n).map(w=>`<li>${w.id?spk(w.id,'Listen: '+w.l):w.v?`<button type="button" class="ply nat" data-v="${esc(w.v)}" aria-label="Hear a recording of ${esc(w.l||w.f)}">${ICO}</button>`:'<span class="nop"></span>'}<div><b>${esc(w.l)}</b><span class="soft">${esc(w.e.slice(0,4).join('; '))}</span></div><span class="fa">${esc(w.f)}</span></li>`).join('')||'<li>No word found.</li>';$('#mo').hidden=h.length<=n};
+      $('#wc').textContent=(t||letter)&&!my?`${h.length.toLocaleString('en')} found`:'';
+      $('#r').innerHTML=h.slice(0,n).map(w=>`<li>${w.id?spk(w.id,'Listen: '+w.l):w.v?`<button type="button" class="ply nat" data-v="${esc(w.v)}" aria-label="Hear a recording of ${esc(w.l||w.f)}">${ICO}</button>`:'<span class="nop"></span>'}<div><b>${esc(w.l)}</b><span class="soft">${esc(w.e.slice(0,4).join('; '))}</span>${addB(my?w.sk:key(w))}</div><span class="fa">${esc(w.f)}</span></li>`).join('')||`<li>${my?'No saved words yet. Find a word and tap "Add to my words".':'No word found.'}</li>`;$('#mo').hidden=h.length<=n};
     q.oninput=()=>{n=100;letter='';$('#fl').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed','false'));d()};
     $('#fl').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;letter=letter===b.dataset.c?'':b.dataset.c;q.value='';n=100;$('#fl').querySelectorAll('button').forEach(z=>z.setAttribute('aria-pressed',z.dataset.c===letter));d()};
     $('#mo').onclick=()=>{n+=200;d()};
-    $('#r').onclick=async e=>{const b=e.target.closest('[data-v]');if(!b)return;const u=cmurl(b.dataset.v),fail=()=>{$('#wc').textContent="This recording can't be reached. If you are offline, save the recordings first (More, Word recordings)."};nstop();au.pause();
+    $('#myf').onclick=()=>{my=!my;n=100;d()};
+    $('#r').onclick=async e=>{const m=e.target.closest('[data-my]');if(m){const k=m.dataset.my;
+        if(Object.hasOwn(S.mw,k)){delete S.mw[k];delete S.c['m:'+k]}else{const w=all.find(x=>key(x)===k);if(!w)return;S.mw[k]=[mwTxt(w.f),mwTxt(w.l),mwTxt(w.e.slice(0,3).join('; ')),mwRef(w.id||w.v||'')]}
+        save();const on=Object.hasOwn(S.mw,k);m.textContent=on?'✓ In my words (remove)':'+ Add to my words';m.setAttribute('aria-pressed',on);myCount();return}
+      const b=e.target.closest('[data-v]');if(!b)return;const u=cmurl(b.dataset.v),fail=()=>{$('#wc').textContent="This recording can't be reached. If you are offline, save the recordings first (More, Word recordings)."};nstop();au.pause();
       let src=u;try{const m=await(await caches.open(RC)).match(u);if(m)src=URL.createObjectURL(await m.blob())}catch(x){}
       if(cm.src.startsWith('blob:'))URL.revokeObjectURL(cm.src);cm.onerror=fail;cm.src=src;cm.play().catch(()=>{})};d()},
   voices(){if(!SV){app.innerHTML=`<div class="in"><a href="#phrases">Back to Phrases</a><h1 style="margin-top:12px">Sentences read by people</h1><p class="soft" role="status">Loading…</p></div>`;loadSent().then(()=>{if(location.hash==='#voices')V.voices()},()=>{const p=app.querySelector('[role=status]');if(p)p.textContent='The sentences could not be loaded. Open this page once with internet.'});return}
@@ -675,12 +697,13 @@ const V={
       catch(x){m.textContent=['type','short'].includes(x.message)?'This is not the complete voices file.':'This device could not save the file. Check the free space, or leave private browsing.'}};
     if($('#pkd'))$('#pkd').onclick=async()=>{await pkdb('readwrite',o=>o.delete('pack'));pkuse(null);V.more()};
     $('#mn').onchange=e=>{S.min=+e.target.value;save()};$('#vo').onclick=()=>{S.nat=S.nat===0?1:0;save();V.more();$('#vo').focus()};
-    $('#cp').onclick=async()=>{const c=btoa(JSON.stringify(S));try{await navigator.clipboard.writeText(c);$('#ms').textContent='Code copied.'}catch(e){$('#cd').value=c;$('#cd').select();$('#ms').textContent='Copy the code from the box above.'}};
+    $('#cp').onclick=async()=>{const c=btoa(JSON.stringify(S).replace(/[\u0080-\uffff]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0')));try{await navigator.clipboard.writeText(c);$('#ms').textContent='Code copied.'}catch(e){$('#cd').value=c;$('#cd').select();$('#ms').textContent='Copy the code from the box above.'}};
     $('#im').onclick=()=>{try{const o=clean(JSON.parse(atob($('#cd').value.replace(/\s/g,''))));let n=0;
+        for(const k in o.mw)if(!Object.hasOwn(S.mw,k)){S.mw[k]=o.mw[k];n++}
         for(const k in o.c)if(!S.c[k]||o.c[k][2]>S.c[k][2]){S.c[k]=o.c[k];n++}
-        fin();for(const k in o.days)S.days[k]=Math.max(S.days[k]||0,o.days[k]);Object.assign(S.f,o.f||o.days&&Object.fromEntries(Object.keys(o.days).map(k=>[k,1])));Object.assign(S.dlg,o.dlg);if(o.skip)S.skip=1;save();$('#cd').value='';$('#ms').textContent=n?`Done: ${n} ${n===1?'card':'cards'} updated.`:'Already up to date.'}
+        fin();for(const k in o.days)S.days[k]=Math.max(S.days[k]||0,o.days[k]);Object.assign(S.f,o.f||o.days&&Object.fromEntries(Object.keys(o.days).map(k=>[k,1])));Object.assign(S.dlg,o.dlg);if(o.skip)S.skip=1;save();$('#cd').value='';$('#ms').textContent=n?`Done: ${n} ${n===1?'item':'items'} updated.`:'Already up to date.'}
       catch(e){$('#ms').textContent="The code isn't complete. Copy the whole thing again."}};
-    $('#rs').onclick=()=>{$('#rz').innerHTML='<div class="row"><button class="go" id="ry">Yes, delete everything</button><button id="rn">Cancel</button></div>';$('#rn').onclick=()=>V.more();$('#ry').onclick=()=>{S={v:1,c:{},days:{},dlg:{},min:S.min};save();V.more('Progress deleted.')}}}
+    $('#rs').onclick=()=>{$('#rz').innerHTML='<div class="row"><button class="go" id="ry">Yes, delete everything</button><button id="rn">Cancel</button></div>';$('#rn').onclick=()=>V.more();$('#ry').onclick=()=>{S={v:1,c:{},days:{},dlg:{},mw:{},min:S.min};save();V.more('Progress deleted.')}}}
 };
 const SITES=[
 ["Chai and Conversation","https://chaiandconversation.com/courses/speak-persian","Podcast and 15-20 minute lessons on spoken Farsi, with reading and writing in a separate course. The idea of starting from phrases with the alphabet alongside comes from here."],
