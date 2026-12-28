@@ -139,7 +139,7 @@ input[type=search],input[type=text],textarea,select{width:100%;border:2px solid 
 #ntx .en{display:block;font-size:16px;line-height:1.5;text-align:left}
 #ntx .en[hidden]{display:none}
 #ten{margin:4px 0 8px}
-.sub{margin:10px 0 14px}.sub a{text-decoration:none;font-weight:800;padding:10px 16px;border-radius:16px;background:var(--mist);color:var(--deep)}.sub a[aria-current]{background:var(--deep);color:#fff}
+.sub{margin:10px 0 14px;display:flex;flex-wrap:wrap;gap:8px}.sub a{text-decoration:none;font-weight:800;padding:10px 16px;border-radius:16px;background:var(--mist);color:var(--deep)}.sub a[aria-current]{background:var(--deep);color:#fff}
 .ex{max-width:640px;margin-top:8px}.ex div{display:grid;grid-template-columns:1fr auto;gap:0 14px;padding:8px 2px;border-bottom:2px solid var(--mist)}.ex .fa{grid-column:2;grid-row:1/span 2;font-size:24px;align-self:center;text-align:right}.ex b{grid-column:1;grid-row:1}.ex span.soft{grid-column:1;grid-row:2}
 .nop{width:48px;flex:none}
 #fl{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}#fl button{min-width:44px;font-size:22px;padding:4px 8px}
@@ -148,3 +148,9 @@ input[type=search],input[type=text],textarea,select{width:100%;border:2px solid 
 .poem{max-width:640px;margin:14px 0;padding:12px 14px;background:var(--mist);border-radius:18px}.poem div{margin:8px 0}.poem .fa{display:block;font-size:24px;text-align:right}.poem div span+span{display:block}.art .src{font-size:14px;margin:10px 0}
 .rec[hidden]{display:none}
 .streak{margin:12px 0 0!important}.streak b{font-size:34px;line-height:1;color:var(--sea2,inherit)}.streak small{display:block;font-size:15px}
+@media(max-width:600px){.sub.lang{display:grid;grid-template-columns:1fr 1fr}.sub.lang a{text-align:center;padding:11px 6px;margin:0}.sub.lang a:last-child:nth-child(odd){grid-column:1/-1}}
+@media(max-width:560px){nav a{font-size:14px;padding-top:13px;padding-bottom:13px}}
+@media(max-width:420px){.sub.lang a{font-size:16px;display:flex;align-items:center;justify-content:center;min-height:48px}}
+@media(max-width:360px){nav a{font-size:13px}}
+.ban{margin:0 0 16px}.ban img{display:block;width:100%;aspect-ratio:10/3;object-fit:cover;border-radius:18px}.ban figcaption{font-size:13px;color:var(--soft);margin-top:5px}
+.ban img{max-height:220px}
